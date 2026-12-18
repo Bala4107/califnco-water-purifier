@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useState } from 'react';
+import type { ImageSource } from 'expo-image';
 import {
   Dimensions,
   Modal,
@@ -9,12 +10,11 @@ import {
   StyleSheet,
   Text,
   View,
-  type ImageSourcePropType,
 } from 'react-native';
 
 interface ImageZoomModalProps {
   visible: boolean;
-  source: ImageSourcePropType;
+  source: ImageSource;
   title: string;
   onClose: () => void;
 }

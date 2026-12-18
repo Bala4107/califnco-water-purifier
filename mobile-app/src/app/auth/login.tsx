@@ -41,13 +41,18 @@ export default function LoginScreen() {
     }
 
     setSubmitting(true);
-    try {
-      const profile = await login(email, password);
-      if (roleTab === 'dealer' && profile.dealerStatus !== 'approved') {
-        router.replace('/dealer');
-        return;
-      }
-      router.replace('/(tabs)');
+         try {
+       const profile = await login(email, password);
+  if (roleTab === 'dealer') {
+    if (profile.role !== 'dealer' || profile.dealerStatus !== 'approved') {
+      router.replace('/dealer');
+      return;
+    }
+    router.replace('/dealer');
+    return;
+  }
+
+  router.replace('/(tabs)');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in. Check credentials.');
     } finally {

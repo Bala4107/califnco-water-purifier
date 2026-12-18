@@ -1,3 +1,4 @@
+
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
@@ -18,7 +19,9 @@ export default function MainTabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: isApprovedDealer ? colors.dealerAccent : colors.primary,
+        tabBarActiveTintColor: isApprovedDealer
+          ? colors.dealerAccent
+          : colors.primary,
         tabBarInactiveTintColor: colors.textSecondary,
         tabBarStyle: {
           backgroundColor: colors.backgroundElement,
@@ -37,36 +40,70 @@ export default function MainTabsLayout() {
         name="index"
         options={{
           title: 'Home',
-          tabBarIcon: ({ color, size }) => <Ionicons name="home-outline" size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons
+              name="home-outline"
+              size={size}
+              color={String(color ?? '#64748B')}
+            />
+          ),
         }}
       />
+
       <Tabs.Screen
         name="catalog"
         options={{
           title: 'Catalog',
-          tabBarIcon: ({ color, size }) => <Ionicons name="grid-outline" size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons
+              name="grid-outline"
+              size={size}
+              color={String(color ?? '#64748B')}
+            />
+          ),
         }}
       />
+
       <Tabs.Screen
         name="cart"
         options={{
           title: 'Cart',
           tabBarBadge: itemCount > 0 ? itemCount : undefined,
-          tabBarIcon: ({ color, size }) => <Ionicons name="cart-outline" size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons
+              name="cart-outline"
+              size={size}
+              color={String(color ?? '#64748B')}
+            />
+          ),
         }}
       />
+
       <Tabs.Screen
         name="orders"
         options={{
           title: 'Orders',
-          tabBarIcon: ({ color, size }) => <Ionicons name="receipt-outline" size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons
+              name="receipt-outline"
+              size={size}
+              color={String(color ?? '#64748B')}
+            />
+          ),
         }}
       />
+
       <Tabs.Screen
         name="profile"
         options={{
           title: 'Profile',
-          tabBarIcon: ({ color, size }) => <Ionicons name="person-outline" size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons
+              name="person-outline"
+              size={size}
+              color={String(color ?? '#64748B')}
+            />
+          ),
         }}
       />
     </Tabs>

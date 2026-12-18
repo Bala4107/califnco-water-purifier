@@ -1,7 +1,8 @@
-import type { ImageSourcePropType } from 'react-native';
+import type { ImageSource } from 'expo-image';
 import type { Category, Product, ProductImageKey } from '../types/models';
 
-export const PRODUCT_LOCAL_IMAGES: Record<ProductImageKey, ImageSourcePropType> = {
+
+export const PRODUCT_LOCAL_IMAGES: Record<ProductImageKey, ImageSource> = {
   purifier_ro_wall_white: require('@/assets/products/purifier_ro_wall_white.jpg'),
   purifier_ro_black_copper: require('@/assets/products/purifier_ro_black_copper.jpg'),
   purifier_undersink_tankless: require('@/assets/products/purifier_undersink_tankless.jpg'),
@@ -19,12 +20,23 @@ export const PRODUCT_LOCAL_IMAGES: Record<ProductImageKey, ImageSourcePropType> 
   spare_tubing_fittings_uv: require('@/assets/products/spare_tubing_fittings_uv.jpg'),
 };
 
-export function resolveProductImageSource(product: Pick<Product, 'imageUrl' | 'imageKey'>): ImageSourcePropType {
-  if (product.imageUrl && (product.imageUrl.startsWith('http://') || product.imageUrl.startsWith('https://'))) {
+export function resolveProductImageSource(
+  product: Pick<Product, 'imageUrl' | 'imageKey'>
+): ImageSource {
+  if (
+    product.imageUrl &&
+    (product.imageUrl.startsWith('http://') ||
+      product.imageUrl.startsWith('https://'))
+  ) {
     return { uri: product.imageUrl };
   }
-  return PRODUCT_LOCAL_IMAGES[product.imageKey] ?? PRODUCT_LOCAL_IMAGES.purifier_ro_wall_white;
+
+  return (
+    PRODUCT_LOCAL_IMAGES[product.imageKey] ??
+    PRODUCT_LOCAL_IMAGES.purifier_ro_wall_white
+  );
 }
+
 
 export const CATEGORIES: Category[] = [
   {

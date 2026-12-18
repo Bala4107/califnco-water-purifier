@@ -62,10 +62,7 @@ function RootNavigator() {
         <Stack.Screen name="checkout" />
         <Stack.Screen name="order-confirmation/[id]" />
         <Stack.Screen name="order/[id]" />
-        <Stack.Screen name="services/index" />
-        <Stack.Screen name="dealer/index" />
-        <Stack.Screen name="dealer/apply" />
-        <Stack.Screen name="notifications" />
+        <Stack.Screen name="dealer" />
       </Stack>
       <CalifncoSplashOverlay />
     </ThemeProvider>
@@ -88,7 +85,7 @@ export default function RootLayout() {
 
 const styles = StyleSheet.create({
   splashOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: '#0B5ED7',
     alignItems: 'center',
     justifyContent: 'center',

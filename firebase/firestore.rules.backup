@@ -1,0 +1,190 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ------------------------------------------------------------------
+    // Authentication & Role Helper Functions
+    // ------------------------------------------------------------------
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function userDocExists() {
+      return isAuthenticated()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function currentUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return userDocExists() && currentUserData().role == 'admin';
+    }
+
+    function isApprovedDealer() {
+      return userDocExists()
+        && currentUserData().role == 'dealer'
+        && currentUserData().dealerStatus == 'approved';
+    }
+
+    // ------------------------------------------------------------------
+    // 1. Users Collection
+    // Security: Users can never self-escalate role to 'admin' or 'dealer',
+    // nor self-approve dealerStatus to 'approved'.
+    // ------------------------------------------------------------------
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && request.resource.data.role == 'customer'
+        && (!('dealerStatus' in request.resource.data)
+            || request.resource.data.dealerStatus in ['none', 'pending']);
+
+      allow update: if isAdmin() || (
+        isOwner(userId)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.role == resource.data.role
+        && (
+          !('dealerStatus' in request.resource.data)
+          || request.resource.data.dealerStatus == resource.data.get('dealerStatus', 'none')
+          || (
+            resource.data.get('dealerStatus', 'none') in ['none', 'rejected']
+            && request.resource.data.dealerStatus == 'pending'
+          )
+        )
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // 2. Categories & Products Collections
+    // Public catalog read; Admin-only catalog & inventory writes.
+    // ------------------------------------------------------------------
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /products/{productId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // 3. Orders Collection
+    // Customers & approved dealers can create/read their own orders.
+    // Only approved dealers can submit 'dealer'/'bulk' orders.
+    // Only Admins (or Admin SDK server routes) advance fulfillment status.
+    // ------------------------------------------------------------------
+    match /orders/{orderId} {
+      allow read: if isAdmin()
+        || (isAuthenticated() && resource.data.userId == request.auth.uid);
+
+      allow create: if isAuthenticated()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.orderStatus == 'placed'
+        && request.resource.data.paymentStatus in ['pending', 'paid']
+        && (
+          (request.resource.data.customerType == 'customer' && request.resource.data.orderType == 'retail')
+          || (
+            request.resource.data.customerType == 'dealer'
+            && request.resource.data.orderType == 'bulk'
+            && isApprovedDealer()
+          )
+        );
+
+      allow update: if isAdmin() || (
+        isAuthenticated()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.customerType == resource.data.customerType
+        && request.resource.data.orderType == resource.data.orderType
+        && (
+          // Allow user to cancel only while still in 'placed' state
+          (resource.data.orderStatus == 'placed' && request.resource.data.orderStatus == 'cancelled')
+          || (
+            // Allow user client to attach Razorpay verification proof right after payment
+            request.resource.data.orderStatus == resource.data.orderStatus
+            && resource.data.paymentStatus == 'pending'
+            && request.resource.data.paymentStatus in ['pending', 'paid', 'failed']
+          )
+        )
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // 4. Dealers Collection (Applications & Business Profiles)
+    // Applicants create with status == 'pending'; only Admins approve/reject.
+    // ------------------------------------------------------------------
+    match /dealers/{dealerId} {
+      allow read: if isAdmin()
+        || isOwner(dealerId)
+        || (isAuthenticated() && resource.data.userId == request.auth.uid);
+
+      allow create: if isAuthenticated()
+        && dealerId == request.auth.uid
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'pending';
+
+      allow update: if isAdmin() || (
+        isAuthenticated()
+        && resource.data.userId == request.auth.uid
+        && resource.data.status == 'rejected'
+        && request.resource.data.status == 'pending'
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // 5. Services Collection (Installation / AMC / Filter / Repair)
+    // ------------------------------------------------------------------
+    match /services/{serviceId} {
+      allow read: if isAdmin()
+        || (isAuthenticated() && resource.data.userId == request.auth.uid);
+
+      allow create: if isAuthenticated()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'requested';
+
+      allow update: if isAdmin() || (
+        isAuthenticated()
+        && resource.data.userId == request.auth.uid
+        && resource.data.status == 'requested'
+        && request.resource.data.status == 'cancelled'
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // 6. Notifications Collection
+    // Users read & mark-as-read their own notifications; Admins manage all.
+    // ------------------------------------------------------------------
+    match /notifications/{notificationId} {
+      allow read: if isAdmin()
+        || (isAuthenticated() && resource.data.userId == request.auth.uid);
+
+      allow create: if isAdmin()
+        || (isAuthenticated() && request.resource.data.userId == request.auth.uid);
+
+      allow update: if isAdmin() || (
+        isAuthenticated()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+      );
+
+      allow delete: if isAdmin();
+    }
+  }
+}

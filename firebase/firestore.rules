@@ -1,11 +1,9 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ------------------------------------------------------------------
-    // Authentication & Role Helper Functions
-    // ------------------------------------------------------------------
     function isAuthenticated() {
       return request.auth != null;
     }
@@ -33,27 +31,33 @@ service cloud.firestore {
         && currentUserData().dealerStatus == 'approved';
     }
 
-    // ------------------------------------------------------------------
-    // 1. Users Collection
-    // Security: Users can never self-escalate role to 'admin' or 'dealer',
-    // nor self-approve dealerStatus to 'approved'.
-    // ------------------------------------------------------------------
+    // USER PROFILES
     match /users/{userId} {
       allow read: if isOwner(userId) || isAdmin();
 
       allow create: if isOwner(userId)
         && request.resource.data.uid == userId
         && request.resource.data.role == 'customer'
-        && (!('dealerStatus' in request.resource.data)
-            || request.resource.data.dealerStatus in ['none', 'pending']);
+        && (
+          !('dealerStatus' in request.resource.data)
+          || request.resource.data.dealerStatus in ['none', 'pending']
+        );
 
       allow update: if isAdmin() || (
         isOwner(userId)
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.role == resource.data.role
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name',
+          'phone',
+          'savedAddresses',
+          'defaultAddressId',
+          'pushTokens',
+          'updatedAt',
+          'dealerStatus'
+        ])
         && (
-          !('dealerStatus' in request.resource.data)
-          || request.resource.data.dealerStatus == resource.data.get('dealerStatus', 'none')
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['dealerStatus'])
           || (
             resource.data.get('dealerStatus', 'none') in ['none', 'rejected']
             && request.resource.data.dealerStatus == 'pending'
@@ -64,26 +68,19 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // ------------------------------------------------------------------
-    // 2. Categories & Products Collections
-    // Public catalog read; Admin-only catalog & inventory writes.
-    // ------------------------------------------------------------------
+    // CATEGORIES
     match /categories/{categoryId} {
       allow read: if true;
       allow write: if isAdmin();
     }
 
+    // PRODUCTS
     match /products/{productId} {
       allow read: if true;
       allow write: if isAdmin();
     }
 
-    // ------------------------------------------------------------------
-    // 3. Orders Collection
-    // Customers & approved dealers can create/read their own orders.
-    // Only approved dealers can submit 'dealer'/'bulk' orders.
-    // Only Admins (or Admin SDK server routes) advance fulfillment status.
-    // ------------------------------------------------------------------
+    // ORDERS
     match /orders/{orderId} {
       allow read: if isAdmin()
         || (isAuthenticated() && resource.data.userId == request.auth.uid);
@@ -91,9 +88,12 @@ service cloud.firestore {
       allow create: if isAuthenticated()
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.orderStatus == 'placed'
-        && request.resource.data.paymentStatus in ['pending', 'paid']
+        && request.resource.data.paymentStatus == 'pending'
         && (
-          (request.resource.data.customerType == 'customer' && request.resource.data.orderType == 'retail')
+          (
+            request.resource.data.customerType == 'customer'
+            && request.resource.data.orderType == 'retail'
+          )
           || (
             request.resource.data.customerType == 'dealer'
             && request.resource.data.orderType == 'bulk'
@@ -107,25 +107,19 @@ service cloud.firestore {
         && request.resource.data.userId == resource.data.userId
         && request.resource.data.customerType == resource.data.customerType
         && request.resource.data.orderType == resource.data.orderType
-        && (
-          // Allow user to cancel only while still in 'placed' state
-          (resource.data.orderStatus == 'placed' && request.resource.data.orderStatus == 'cancelled')
-          || (
-            // Allow user client to attach Razorpay verification proof right after payment
-            request.resource.data.orderStatus == resource.data.orderStatus
-            && resource.data.paymentStatus == 'pending'
-            && request.resource.data.paymentStatus in ['pending', 'paid', 'failed']
-          )
-        )
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'orderStatus',
+          'updatedAt',
+          'statusHistory'
+        ])
+        && resource.data.orderStatus == 'placed'
+        && request.resource.data.orderStatus == 'cancelled'
       );
 
       allow delete: if isAdmin();
     }
 
-    // ------------------------------------------------------------------
-    // 4. Dealers Collection (Applications & Business Profiles)
-    // Applicants create with status == 'pending'; only Admins approve/reject.
-    // ------------------------------------------------------------------
+    // DEALERS
     match /dealers/{dealerId} {
       allow read: if isAdmin()
         || isOwner(dealerId)
@@ -141,14 +135,16 @@ service cloud.firestore {
         && resource.data.userId == request.auth.uid
         && resource.data.status == 'rejected'
         && request.resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status',
+          'updatedAt'
+        ])
       );
 
       allow delete: if isAdmin();
     }
 
-    // ------------------------------------------------------------------
-    // 5. Services Collection (Installation / AMC / Filter / Repair)
-    // ------------------------------------------------------------------
+    // SERVICE BOOKINGS
     match /services/{serviceId} {
       allow read: if isAdmin()
         || (isAuthenticated() && resource.data.userId == request.auth.uid);
@@ -162,26 +158,32 @@ service cloud.firestore {
         && resource.data.userId == request.auth.uid
         && resource.data.status == 'requested'
         && request.resource.data.status == 'cancelled'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status',
+          'updatedAt'
+        ])
       );
 
       allow delete: if isAdmin();
     }
 
-    // ------------------------------------------------------------------
-    // 6. Notifications Collection
-    // Users read & mark-as-read their own notifications; Admins manage all.
-    // ------------------------------------------------------------------
+    // NOTIFICATIONS
     match /notifications/{notificationId} {
       allow read: if isAdmin()
         || (isAuthenticated() && resource.data.userId == request.auth.uid);
 
       allow create: if isAdmin()
-        || (isAuthenticated() && request.resource.data.userId == request.auth.uid);
+        || (
+          isAuthenticated()
+          && request.resource.data.userId == request.auth.uid
+        );
 
       allow update: if isAdmin() || (
         isAuthenticated()
         && resource.data.userId == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'read'
+        ])
       );
 
       allow delete: if isAdmin();

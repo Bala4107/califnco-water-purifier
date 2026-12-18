@@ -95,11 +95,23 @@ export default function CheckoutScreen() {
       currency: 'INR',
       deliveryAddress: selectedAddress!,
       paymentMethod: opts.paymentMethod,
-      paymentStatus: opts.paymentStatus,
-      razorpayOrderId: opts.razorpayOrderId,
-      razorpayPaymentId: opts.razorpayPaymentId,
-      razorpaySignature: opts.razorpaySignature,
-      razorpayVerified: opts.razorpayVerified,
+paymentStatus: opts.paymentStatus,
+
+...(opts.razorpayOrderId !== undefined && {
+  razorpayOrderId: opts.razorpayOrderId,
+}),
+
+...(opts.razorpayPaymentId !== undefined && {
+  razorpayPaymentId: opts.razorpayPaymentId,
+}),
+
+...(opts.razorpaySignature !== undefined && {
+  razorpaySignature: opts.razorpaySignature,
+}),
+
+...(opts.razorpayVerified !== undefined && {
+  razorpayVerified: opts.razorpayVerified,
+}),
       orderStatus: 'placed',
       statusHistory: [
         {

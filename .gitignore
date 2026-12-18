@@ -7,3 +7,9 @@ dist/
 build/
 web-build/
 npm-debug.log*
+
+# Firebase private credentials
+/firebase-service-account.json
+
+# TypeScript build cache
+*.tsbuildinfo
